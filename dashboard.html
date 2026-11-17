@@ -9,53 +9,53 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
-    body { background-color: #1a1a2e; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; padding-bottom: 50px; }
-    .top-bar { background: #16213e; padding: 15px 25px; border-bottom: 1px solid #0f3460; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
-    .brand { color: #4ecca3; font-weight: 800; font-size: 1.5rem; letter-spacing: 1px; text-transform: uppercase; }
+    body { background-color: #0b0b0d; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; padding-bottom: 50px; }
+    .top-bar { background: #17171b; padding: 15px 25px; border-bottom: 1px solid #2b2b31; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+    .brand { color: #d4af37; font-weight: 800; font-size: 1.5rem; letter-spacing: 1px; text-transform: uppercase; }
     .btn-close-dash { background: #e94560; border: none; padding: 8px 20px; color: white; border-radius: 30px; font-weight: bold; font-size: 0.85rem; transition: 0.3s; text-decoration: none; }
     .btn-close-dash:hover { transform: scale(1.05); box-shadow: 0 0 15px rgba(233, 69, 96, 0.4); color:white; }
     
-    .filter-group { background: #16213e; margin: 20px; padding: 15px; border-radius: 10px; display: flex; gap: 15px; border: 1px solid #0f3460; align-items: center; flex-wrap: wrap; justify-content: center; }
-    .custom-month-input { background: #0f3460; border: 1px solid #4ecca3; color: white; padding: 8px 15px; border-radius: 8px; font-weight: bold; outline: none; }
+    .filter-group { background: #17171b; margin: 20px; padding: 15px; border-radius: 10px; display: flex; gap: 15px; border: 1px solid #2b2b31; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .custom-month-input { background: #2b2b31; border: 1px solid #d4af37; color: white; padding: 8px 15px; border-radius: 8px; font-weight: bold; outline: none; }
     .custom-month-input::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
-    .btn-aplicar { background: #4ecca3; color: #1a1a2e; border: none; padding: 8px 20px; border-radius: 8px; font-weight: bold; transition: 0.2s; }
+    .btn-aplicar { background: #d4af37; color: #0b0b0d; border: none; padding: 8px 20px; border-radius: 8px; font-weight: bold; transition: 0.2s; }
     .btn-aplicar:hover { background: #3dae8a; }
 
-    .kpi-card { background: #16213e; border-radius: 12px; padding: 20px; position: relative; overflow: hidden; height: 100%; transition: 0.3s; border: 1px solid transparent; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
-    .kpi-card:hover { transform: translateY(-5px); border-color: #4ecca3; }
+    .kpi-card { background: #17171b; border-radius: 12px; padding: 20px; position: relative; overflow: hidden; height: 100%; transition: 0.3s; border: 1px solid transparent; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    .kpi-card:hover { transform: translateY(-5px); border-color: #d4af37; }
     .kpi-icon { position: absolute; right: -10px; top: -10px; font-size: 4rem; opacity: 0.05; transform: rotate(15deg); }
-    .kpi-label { font-size: 0.8rem; text-transform: uppercase; color: #4ecca3; letter-spacing: 1px; margin-bottom: 5px; }
+    .kpi-label { font-size: 0.8rem; text-transform: uppercase; color: #d4af37; letter-spacing: 1px; margin-bottom: 5px; }
     .kpi-value { font-size: 2rem; font-weight: 700; color: #fff; line-height: 1; }
-    .text-muted { color: #aab2bd !important; }
-    .kpi-sub { font-size: 0.85rem; margin-top: 8px; color: #aab2bd; }
+    .text-muted { color: #b5b0a0 !important; }
+    .kpi-sub { font-size: 0.85rem; margin-top: 8px; color: #b5b0a0; }
     
-    .panel-box { background: #16213e; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); border: 1px solid #1f2940; height: 100%; }
-    .panel-title { font-weight: 700; color: #4ecca3; margin-bottom: 20px; font-size: 1rem; display: flex; justify-content: space-between; align-items: center; }
+    .panel-box { background: #17171b; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); border: 1px solid #2a2a30; height: 100%; }
+    .panel-title { font-weight: 700; color: #d4af37; margin-bottom: 20px; font-size: 1rem; display: flex; justify-content: space-between; align-items: center; }
     
     .table-dark-custom { width: 100%; font-size: 0.9rem; }
-    .table-dark-custom td { padding: 10px 0; border-bottom: 1px solid #1f2940; color: #e0e0e0; }
+    .table-dark-custom td { padding: 10px 0; border-bottom: 1px solid #2a2a30; color: #e0e0e0; }
     .table-dark-custom tr:last-child td { border-bottom: none; }
-    .badge-rank { background: #0f3460; color: #4ecca3; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; margin-right: 10px; }
+    .badge-rank { background: #2b2b31; color: #d4af37; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; margin-right: 10px; }
     
     .text-pos { color: #4ecca3 !important; } .text-neg { color: #ff4d4d !important; } .text-warn { color: #fca311 !important; }
     #loader { position: fixed; inset: 0; background: rgba(26, 26, 46, 0.95); z-index: 999; display: flex; justify-content: center; align-items: center; flex-direction: column; }
 
-    .search-hist { background: #0f3460; border: 1px solid #4ecca3; color: white; padding: 8px 15px; border-radius: 8px; width: 100%; outline: none; margin-bottom: 15px; }
-    .search-hist::placeholder { color: #aab2bd; }
+    .search-hist { background: #2b2b31; border: 1px solid #d4af37; color: white; padding: 8px 15px; border-radius: 8px; width: 100%; outline: none; margin-bottom: 15px; }
+    .search-hist::placeholder { color: #b5b0a0; }
     
-    .hist-row { background: #1a1a2e; padding: 12px 15px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #1f2940; cursor: pointer; transition: 0.2s; display: flex; justify-content: space-between; align-items: center; }
-    .hist-row:hover { border-color: #4ecca3; background: #0f3460; }
+    .hist-row { background: #0b0b0d; padding: 12px 15px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #2a2a30; cursor: pointer; transition: 0.2s; display: flex; justify-content: space-between; align-items: center; }
+    .hist-row:hover { border-color: #d4af37; background: #2b2b31; }
     .h-cliente { font-weight: bold; color: #fff; font-size: 0.95rem; }
-    .h-prod { color: #aab2bd; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+    .h-prod { color: #b5b0a0; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
     .h-badge { font-size: 0.7rem; padding: 3px 8px; border-radius: 20px; font-weight: bold; }
     .bg-pend { background: rgba(255, 77, 77, 0.2); color: #ff4d4d; border: 1px solid #ff4d4d; }
     .bg-pag { background: rgba(78, 204, 163, 0.2); color: #4ecca3; border: 1px solid #4ecca3; }
 
-    .modal-content { background-color: #16213e; color: white; border: 1px solid #4ecca3; border-radius: 15px; }
-    .modal-header { border-bottom: 1px solid #0f3460; }
-    .modal-title { color: #4ecca3; font-weight: bold; }
-    .rad-box { background: #1a1a2e; padding: 15px; border-radius: 10px; margin-bottom: 15px; border: 1px dashed #4ecca3; }
-    .rad-label { color: #aab2bd; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 2px; display: block; }
+    .modal-content { background-color: #17171b; color: white; border: 1px solid #d4af37; border-radius: 15px; }
+    .modal-header { border-bottom: 1px solid #2b2b31; }
+    .modal-title { color: #d4af37; font-weight: bold; }
+    .rad-box { background: #0b0b0d; padding: 15px; border-radius: 10px; margin-bottom: 15px; border: 1px dashed #d4af37; }
+    .rad-label { color: #b5b0a0; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 2px; display: block; }
     .rad-val { font-size: 1.1rem; font-weight: bold; color: white; }
     .rad-secret { filter: blur(4px); cursor: pointer; transition: 0.2s; }
     .rad-secret.revealed { filter: blur(0); }
@@ -73,14 +73,14 @@
   <div class="container-fluid px-4">
     <div class="d-flex justify-content-center">
       <div class="filter-group">
-        <label class="fw-bold small" style="color: #4ecca3;">Trazabilidad de:</label>
+        <label class="fw-bold small" style="color: #d4af37;">Trazabilidad de:</label>
         <input type="month" id="input-mes" class="custom-month-input">
         <button class="btn-aplicar" onclick="loadCustomMonth()"><i class="fas fa-search"></i> Extraer Datos</button>
       </div>
     </div>
 
     <div class="row g-3 mb-4">
-      <div class="col-md-3"><div class="kpi-card" style="border-left: 4px solid #4ecca3;"><i class="fas fa-dollar-sign kpi-icon"></i><div class="kpi-label">Ventas Brutas</div><div class="kpi-value" id="k-ventas">...</div><div class="kpi-sub text-pos"><i class="fas fa-check-circle"></i> Ingresos Totales</div></div></div>
+      <div class="col-md-3"><div class="kpi-card" style="border-left: 4px solid #d4af37;"><i class="fas fa-dollar-sign kpi-icon"></i><div class="kpi-label">Ventas Brutas</div><div class="kpi-value" id="k-ventas">...</div><div class="kpi-sub text-pos"><i class="fas fa-check-circle"></i> Ingresos Totales</div></div></div>
       <div class="col-md-3"><div class="kpi-card" style="border-left: 4px solid #fca311;"><i class="fas fa-chart-pie kpi-icon"></i><div class="kpi-label">Margen Real</div><div class="kpi-value" id="k-margen">...%</div><div class="kpi-sub fw-bold" id="k-util-monto">Util. Neta: $0</div></div></div>
       <div class="col-md-3"><div class="kpi-card" style="border-left: 4px solid #ff4d4d;"><i class="fas fa-hand-holding-usd kpi-icon"></i><div class="kpi-label">Cartera (Deuda)</div><div class="kpi-value text-neg" id="k-deuda">...</div><div class="kpi-sub">Global Pendiente</div></div></div>
       <div class="col-md-3"><div class="kpi-card" style="border-left: 4px solid #3a86ff;"><i class="fas fa-receipt kpi-icon"></i><div class="kpi-label">Ticket Promedio</div><div class="kpi-value" id="k-ticket">...</div><div class="kpi-sub">Por transacción</div></div></div>
@@ -95,7 +95,7 @@
               </div>
               <input type="text" id="hist-search" class="search-hist" placeholder="Buscar cliente, producto o ID..." onkeyup="filterHistorial()">
               <div id="hist-container" style="flex:1; overflow-y:auto; padding-right:5px; min-height:300px; max-height:400px;">
-                  <div class="text-center mt-5" style="color: #aab2bd;">Cargando operaciones...</div>
+                  <div class="text-center mt-5" style="color: #b5b0a0;">Cargando operaciones...</div>
               </div>
           </div>
       </div>
@@ -109,9 +109,9 @@
     </div>
 
     <div class="row g-3">
-      <div class="col-md-4"><div class="panel-box"><div class="panel-title"><span><i class="fas fa-wallet"></i> Gastos del Mes</span></div><div style="height: 200px; position:relative;"><canvas id="chart-gastos"></canvas></div><div id="gastos-summary" class="mt-3 small text-center fst-italic" style="color: #aab2bd;"></div></div></div>
+      <div class="col-md-4"><div class="panel-box"><div class="panel-title"><span><i class="fas fa-wallet"></i> Gastos del Mes</span></div><div style="height: 200px; position:relative;"><canvas id="chart-gastos"></canvas></div><div id="gastos-summary" class="mt-3 small text-center fst-italic" style="color: #b5b0a0;"></div></div></div>
       <div class="col-md-4"><div class="panel-box"><div class="panel-title"><span><i class="fas fa-crown"></i> Top Clientes</span></div><table class="table-dark-custom" id="list-clientes"></table></div></div>
-      <div class="col-md-4"><div class="panel-box" style="border-color: #ff4d4d;"><div class="panel-title"><span class="text-neg"><i class="fas fa-bed"></i> Inventario Dormido</span></div><div class="alert alert-dark border-0 small mb-2 p-2" style="background:#1a1a2e; color:#aab2bd;"><i class="fas fa-info-circle"></i> Productos sin ventas en el periodo</div><table class="table-dark-custom" id="list-dormidos"></table></div></div>
+      <div class="col-md-4"><div class="panel-box" style="border-color: #ff4d4d;"><div class="panel-title"><span class="text-neg"><i class="fas fa-bed"></i> Inventario Dormido</span></div><div class="alert alert-dark border-0 small mb-2 p-2" style="background:#0b0b0d; color:#b5b0a0;"><i class="fas fa-info-circle"></i> Productos sin ventas en el periodo</div><table class="table-dark-custom" id="list-dormidos"></table></div></div>
     </div>
   </div>
 
@@ -124,13 +124,13 @@
         </div>
         <div class="modal-body">
             <div class="d-flex justify-content-between mb-3 border-bottom border-secondary pb-2">
-                <span class="small" id="rad-id" style="color: #aab2bd;">VEN-0000</span>
-                <span class="small" id="rad-fecha" style="color: #aab2bd;">00/00/0000</span>
+                <span class="small" id="rad-id" style="color: #b5b0a0;">VEN-0000</span>
+                <span class="small" id="rad-fecha" style="color: #b5b0a0;">00/00/0000</span>
             </div>
             <div class="rad-box">
                 <span class="rad-label">Cliente / Beneficiario</span>
                 <div class="rad-val text-info" id="rad-cliente">...</div>
-                <div class="small mt-1" id="rad-prod" style="color: #aab2bd;">...</div>
+                <div class="small mt-1" id="rad-prod" style="color: #b5b0a0;">...</div>
             </div>
             <div class="row g-2 mb-3">
                 <div class="col-6">
@@ -144,7 +144,7 @@
                     <div class="rad-box mb-0 h-100" id="box-deuda">
                         <span class="rad-label">Saldo Actual</span>
                         <div class="rad-val text-neg" id="rad-saldo">...</div>
-                        <div class="small mt-1" id="rad-plan" style="color: #aab2bd;">...</div>
+                        <div class="small mt-1" id="rad-plan" style="color: #b5b0a0;">...</div>
                     </div>
                 </div>
             </div>
@@ -155,17 +155,17 @@
                 </div>
                 <div class="row">
                     <div class="col-6">
-                        <small style="color: #aab2bd;">Costo Base:</small><br>
+                        <small style="color: #b5b0a0;">Costo Base:</small><br>
                         <strong class="rad-secret" id="rad-costo">...</strong>
                     </div>
                     <div class="col-6">
-                        <small style="color: #aab2bd;">Utilidad Neta:</small><br>
+                        <small style="color: #b5b0a0;">Utilidad Neta:</small><br>
                         <strong class="rad-secret text-pos" id="rad-ganancia">...</strong>
                     </div>
                 </div>
             </div>
             <div class="text-center mt-3">
-                <small style="color: #aab2bd;">Vendedor Responsable: <strong class="text-white" id="rad-vendedor">...</strong></small>
+                <small style="color: #b5b0a0;">Vendedor Responsable: <strong class="text-white" id="rad-vendedor">...</strong></small>
             </div>
         </div>
       </div>
@@ -255,17 +255,17 @@
                        fmt(c.v) + '</td></tr>';
         });
         document.getElementById('list-clientes').innerHTML =
-            htmlCli || "<tr><td class='text-center' style='color:#aab2bd;'>Sin datos</td></tr>";
+            htmlCli || "<tr><td class='text-center' style='color:#b5b0a0;'>Sin datos</td></tr>";
 
         // ── FIX MEDIO: escHtml en productos dormidos ──────────────
         var htmlSleep = "";
         data.listas.dormidos.forEach(function(p) {
             htmlSleep += '<tr><td>' + escHtml(p.nombre) +
-                         '</td><td class="text-end small" style="color:#4ecca3; font-weight:bold;">Costo: ' +
+                         '</td><td class="text-end small" style="color:#d4af37; font-weight:bold;">Costo: ' +
                          fmt(p.costo) + '</td></tr>';
         });
         document.getElementById('list-dormidos').innerHTML =
-            htmlSleep || "<tr><td class='text-center' style='color:#aab2bd;'>¡Todo se vendió!</td></tr>";
+            htmlSleep || "<tr><td class='text-center' style='color:#b5b0a0;'>¡Todo se vendió!</td></tr>";
 
         dataHistorial = data.historialOperaciones || [];
         document.getElementById('count-hist').innerText = dataHistorial.length;
@@ -277,7 +277,7 @@
         var c = document.getElementById('hist-container');
         c.innerHTML = '';
         if (lista.length === 0) {
-            c.innerHTML = '<div class="text-center mt-5" style="color:#aab2bd;">No hay ventas registradas en este mes.</div>';
+            c.innerHTML = '<div class="text-center mt-5" style="color:#b5b0a0;">No hay ventas registradas en este mes.</div>';
             return;
         }
         lista.forEach(function(v) {
@@ -292,7 +292,7 @@
                     '<div>' +
                         '<div class="h-cliente">'  + escHtml(v.cliente)  + '</div>' +
                         '<div class="h-prod">'     + escHtml(v.producto) + '</div>' +
-                        '<small style="font-size:0.7rem; color:#aab2bd;">' +
+                        '<small style="font-size:0.7rem; color:#b5b0a0;">' +
                             escHtml(v.fechaStr) + ' | ' + escHtml(v.id) +
                         '</small>' +
                     '</div>' +
@@ -369,8 +369,8 @@
                 responsive: true, maintainAspectRatio: false,
                 plugins: { legend: { labels: { color: '#ccc' } } },
                 scales: {
-                    y: { grid: { color: '#1f2940' }, ticks: { color: '#8892b0' } },
-                    x: { grid: { display: false  }, ticks: { color: '#8892b0' } }
+                    y: { grid: { color: '#2a2a30' }, ticks: { color: '#9a9a9a' } },
+                    x: { grid: { display: false  }, ticks: { color: '#9a9a9a' } }
                 }
             }
         });

@@ -357,123 +357,132 @@ function renderCartera() {
     if(!c) return;
 
     c.innerHTML = '';
+    var esc = function (s) { return window.escHtml ? window.escHtml(s) : String(s == null ? '' : s); };
+    // texto seguro dentro de onclick="...'texto'..." : primero se protege para JS y luego para HTML
+    var jsq = function (s) { return esc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); };
 
-    var activos    = (window.D.deudores || []).filter(d => d.estado !== 'Castigado');
     var castigados = (window.D.deudores || []).filter(d => d.estado === 'Castigado');
-    var totalDeuda = activos.reduce((acc, d) => acc + d.saldo, 0);
+    var res        = window.resumenCarteraKS();
+    var activos    = res.activos;
+    var totalDeuda = res.total;
 
-    if (activos.length === 0) {
-        c.innerHTML = '<div class="text-center text-muted p-5">👏 Excelente, no hay deudas pendientes.</div>';
+    // Pestaña vigente (por defecto, "Vencidos" si hay; si no, "Todos")
+    if (!window.cobranzaTab) window.cobranzaTab = res.vencidos.length ? 'vencidos' : 'todos';
+    var tab = window.cobranzaTab;
+
+    // ── Indicadores y pestañas ──
+    var sumaCuota = function (arr) { return arr.reduce(function (a, d) { return a + window.cuotaACobrarKS(d); }, 0); };
+    var kpisEl = document.getElementById('cobranza-kpis');
+    if (kpisEl) {
+        kpisEl.innerHTML =
+            '<div class="kpi kpi-rojo"><span class="kpi-cuerpo"><span class="kpi-tit">Saldo vencido</span><span class="kpi-val">' + window.COP.format(res.saldoVencido) + '</span><span class="kpi-sub">' + res.vencidos.length + (res.vencidos.length === 1 ? ' venta' : ' ventas') + '</span></span></div>' +
+            '<div class="kpi kpi-info"><span class="kpi-cuerpo"><span class="kpi-tit">Por cobrar hoy</span><span class="kpi-val">' + window.COP.format(sumaCuota(res.hoy)) + '</span><span class="kpi-sub">' + res.hoy.length + (res.hoy.length === 1 ? ' venta' : ' ventas') + '</span></span></div>' +
+            '<div class="kpi kpi-indigo"><span class="kpi-cuerpo"><span class="kpi-tit">Próximos 7 días</span><span class="kpi-val">' + window.COP.format(sumaCuota(res.proximos)) + '</span><span class="kpi-sub">' + res.proximos.length + (res.proximos.length === 1 ? ' venta' : ' ventas') + '</span></span></div>' +
+            '<div class="kpi kpi-verde"><span class="kpi-cuerpo"><span class="kpi-tit">Total por cobrar</span><span class="kpi-val">' + window.COP.format(totalDeuda) + '</span><span class="kpi-sub">' + activos.length + (activos.length === 1 ? ' venta con saldo' : ' ventas con saldo') + '</span></span></div>';
+    }
+    var tabsEl = document.getElementById('cobranza-tabs');
+    if (tabsEl) {
+        var defTabs = [['vencidos', 'Vencidos', res.vencidos.length], ['hoy', 'Hoy', res.hoy.length], ['proximos', 'Próximos 7 días', res.proximos.length], ['todos', 'Todos', activos.length]];
+        tabsEl.innerHTML = defTabs.map(function (t) {
+            return '<button type="button" role="tab" aria-selected="' + (tab === t[0]) + '" class="tab-ks' + (tab === t[0] ? ' activo' : '') + '" onclick="window.setCobranzaTab(\'' + t[0] + '\')">' + t[1] + '<span class="n">' + t[2] + '</span></button>';
+        }).join('');
+    }
+    var badge = document.getElementById('nav-badge-cobranza');
+    if (badge) {
+        var urgentes = res.vencidos.length + res.hoy.length;
+        badge.textContent = urgentes; badge.classList.toggle('visible', urgentes > 0);
+    }
+
+    // ── Lista según la pestaña ──
+    var lista = activos.filter(function (d) {
+        var k = d._est.clave;
+        if (tab === 'vencidos') return k === 'vencido';
+        if (tab === 'hoy') return k === 'hoy';
+        if (tab === 'proximos') return k === 'proximo';
+        return true;
+    }).sort(function (a, b) {
+        var da = a._est.dias == null ? 99999 : a._est.dias, db = b._est.dias == null ? 99999 : b._est.dias;
+        return da - db;
+    });
+
+    if (lista.length === 0) {
+        c.innerHTML = '<div class="panel-ks vacio-ks mt-3">' + (activos.length === 0 ? '👏 Excelente, no hay deudas pendientes.' : (tab === 'vencidos' ? 'No hay cobros vencidos. 👏' : tab === 'hoy' ? 'No hay cobros para hoy.' : 'No hay ventas en esta lista.')) + '</div>';
     } else {
-        activos.forEach(d => {
-            var fechaTxt = d.fechaLimite
-                ? `<small class="text-muted"><i class="far fa-calendar-alt"></i> Vence: ${d.fechaLimite}</small>`
-                : '<small class="text-muted">Sin fecha</small>';
-            var planDetalle = "";
-            var badgeAdelanto = "";
-
-            if (d.fechaLimiteRaw && (d.deudaInicial || 0) <= 0 && d.saldo > 0) {
-                var fl = new Date(d.fechaLimiteRaw);
-                var hoy = new Date();
-                var diffDays = Math.ceil((fl.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
-                if (diffDays > 30) {
-                    badgeAdelanto = `<span class="badge bg-success mt-1"><i class="fas fa-check-circle"></i> Adelantado</span>`;
-                }
+        var html = '<div class="cobros-grid mt-3">';
+        lista.forEach(d => {
+            var e = d._est;
+            var fechaTxt = d.fechaLimite ? (e.clave === 'vencido' ? 'Venció el ' : 'Vence el ') + esc(d.fechaLimite) : 'Sin fecha';
+            var badgeAdelanto = '';
+            if (e.clave === 'pendiente' && e.dias > 30 && (d.deudaInicial || 0) <= 0 && d.saldo > 0) {
+                badgeAdelanto = '<span class="chip chip-pagado"><i class="fas fa-check-circle me-1"></i>Adelantado</span>';
             }
+
+            var valCuotaReal = parseFloat(d.valCuota) || 0;
+            var numCuotas    = parseInt(d.cuotas) || 1;
+            var meta = '';
+            var etiquetaCobrar = 'A cobrar';
+            var montoCobrar = window.cuotaACobrarKS(d);
 
             if ((d.deudaInicial || 0) > 0) {
-                planDetalle = `<div class="mt-2 p-2 bg-warning border rounded text-dark" style="font-size:0.85rem;">
-                    <div class="d-flex justify-content-between fw-bold">
-                        <span><i class="fas fa-exclamation-triangle"></i> Faltante Inicial:</span>
-                        <span>${window.COP.format(d.deudaInicial)}</span>
-                    </div></div>`;
-            } else {
-                var valCuotaReal = parseFloat(d.valCuota) || 0;
-                var numCuotas    = parseInt(d.cuotas) || 1;
-
+                etiquetaCobrar = 'Faltante inicial';
+                meta = '<span class="chip chip-pendiente"><i class="fas fa-exclamation-triangle me-1"></i>Falta cuota inicial · saldo total ' + window.COP.format(d.saldo) + '</span>';
+            } else if (valCuotaReal > 0) {
+                // ── FIX B+C: usar cuotas RESTANTES, no las originales ─────────
+                var cuotasRestantesNum = parseFloat((d.saldo / valCuotaReal).toFixed(1));
+                var cuotasRestantesDisplay = Number.isInteger(cuotasRestantesNum) ? parseInt(cuotasRestantesNum) : cuotasRestantesNum;
                 // Última cuota teórica del plan original (absorbe redondeo)
-                var ultimaCuotaReal = window.calcUltimaCuota(
-                    parseFloat(d.total)   || 0,
-                    parseFloat(d.inicial) || 0,
-                    valCuotaReal,
-                    numCuotas
-                );
-
-                if (valCuotaReal > 0) {
-                    // ── FIX B+C: usar cuotas RESTANTES, no las originales ─────────
-                    var cuotasRestantesNum = parseFloat((d.saldo / valCuotaReal).toFixed(1));
-                    var cuotasRestantesDisplay = Number.isInteger(cuotasRestantesNum)
-                        ? parseInt(cuotasRestantesNum)
-                        : cuotasRestantesNum;
-
-                    var cuotaMuestra;
-                    if (cuotasRestantesNum <= 1) {
-                        // Última cuota: cobrar exactamente lo que queda
-                        cuotaMuestra = window.COP.format(d.saldo);
-                    } else if (Math.abs(ultimaCuotaReal - valCuotaReal) >= 1 && ultimaCuotaReal > 0) {
-                        // Hay varias cuotas y la última difiere de las regulares
-                        cuotaMuestra = `${window.COP.format(valCuotaReal)} <br>
-                            <small class="text-muted">(Última: ${window.COP.format(ultimaCuotaReal)})</small>`;
-                    } else {
-                        cuotaMuestra = window.COP.format(valCuotaReal);
-                    }
-                    // ─────────────────────────────────────────────────────────────
-
-                    planDetalle = `<div class="mt-2 p-2 bg-light border rounded" style="font-size:0.85rem;">
-                        <div class="d-flex justify-content-between">
-                            <span>${cuotasRestantesNum <= 1 ? 'Cuota Final:' : 'Cuota Fija:'}</span>
-                            <strong class="text-end">${cuotaMuestra}</strong>
-                        </div>
-                        <div class="d-flex justify-content-between text-danger fw-bold mt-1">
-                            <span>Restan:</span>
-                            <span>${cuotasRestantesDisplay} Cuota(s)</span>
-                        </div></div>`;
-
-                } else if (numCuotas > 1 && d.saldo > 0) {
-                    var cuotaEstimada = d.saldo / numCuotas;
-                    planDetalle = `<div class="mt-2 p-2 bg-light border rounded" style="font-size:0.85rem;">
-                        <div class="d-flex justify-content-between text-muted">
-                            <span>Plan Original:</span><span>${numCuotas} Cuotas</span>
-                        </div>
-                        <div class="d-flex justify-content-between text-danger fw-bold">
-                            <span>Cuota Aprox:</span><span>${window.COP.format(cuotaEstimada)} (Est)</span>
-                        </div></div>`;
-                }
+                var ultimaCuotaReal = window.calcUltimaCuota(parseFloat(d.total) || 0, parseFloat(d.inicial) || 0, valCuotaReal, numCuotas);
+                if (cuotasRestantesNum <= 1) etiquetaCobrar = 'Cuota final';
+                var detalle = (cuotasRestantesNum <= 1 ? 'Última cuota' : 'Cuota fija ' + window.COP.format(valCuotaReal) +
+                    (Math.abs(ultimaCuotaReal - valCuotaReal) >= 1 && ultimaCuotaReal > 0 ? ' (la última: ' + window.COP.format(ultimaCuotaReal) + ')' : '')) +
+                    ' · Restan ' + cuotasRestantesDisplay + (cuotasRestantesDisplay === 1 ? ' cuota' : ' cuotas') + ' · ' + esc(d.frecuencia || 'Mensual');
+                meta = '<span>' + detalle + '</span>';
+            } else if (numCuotas > 1 && d.saldo > 0) {
+                var cuotaEstimada = d.saldo / numCuotas;
+                montoCobrar = cuotaEstimada;
+                meta = '<span>Plan original: ' + numCuotas + ' cuotas · Cuota aproximada ' + window.COP.format(cuotaEstimada) + ' (estimada)</span>';
             }
 
+            var pagado = Math.max(0, (parseFloat(d.total) || 0) - d.saldo);
+            var pct = d.total > 0 ? pagado / d.total * 100 : 0;
+            var barra = e.clave === 'vencido' ? 'p-rojo' : e.clave === 'pendiente' ? 'p-ambar' : '';
             var searchKey = (String(d.cliente || '') + ' ' + String(d.telefono || '') + ' ' + String(d.idVenta || '')).toLowerCase();
-            c.innerHTML += `
-            <div class="card-k card-debt" data-search="${searchKey}">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div style="min-width: 0; flex: 1; padding-right: 10px;">
-                        <h6 class="fw-bold mb-1 text-truncate">${d.cliente}</h6>
-                        <small class="text-muted d-block text-truncate">${d.producto}</small>
-                        ${fechaTxt}
+            var colorDias = e.clave === 'vencido' ? 'text-danger' : '';
+
+            html += `
+            <article class="cobro cobro-${e.clave}" data-search="${esc(searchKey)}">
+                <div class="cobro-sup">
+                    <div class="cobro-quien">
+                        <span class="avatar-ks">${esc(window.inicialesKS(d.cliente))}</span>
+                        <div><strong>${esc(d.cliente)}</strong><small>${esc(d.idVenta)} · ${esc(d.producto)}</small></div>
                     </div>
-                    <div class="text-end" style="white-space: nowrap;">
-                        <h5 class="fw-bold text-danger m-0">${window.COP.format(d.saldo)}</h5>
-                        <span class="badge-debt d-inline-block mt-1">Pendiente</span>
-                        <br>${badgeAdelanto}
-                    </div>
+                    ${window.chipCobroKS(e)}
                 </div>
-                <div class="mt-2 d-flex gap-2 justify-content-end border-top pt-2">
-                    <button class="btn btn-xs btn-success flex-fill fw-bold" onclick="window.abrirAbonoRapido('${d.idVenta}')" title="Registrar un pago de esta deuda">Abono</button>
-                    <button class="btn btn-xs btn-outline-success flex-fill" onclick="window.notificarCobroWA('${d.idVenta}')" title="Recordar cobro por WhatsApp">Cobrar</button>
-                    <button class="btn btn-xs btn-outline-dark flex-fill fw-bold" onclick="window.abrirRadiografia('${d.idVenta}')" title="Ver detalle completo">Detalles</button>
+                <div class="cobro-cifras">
+                    <div><small>${etiquetaCobrar}</small><strong>${window.COP.format(montoCobrar)}</strong></div>
+                    <div><small>Saldo</small><strong>${window.COP.format(d.saldo)}</strong></div>
+                    <div><small>${fechaTxt}</small><strong class="${colorDias}">${window.diasTxtKS(e)}</strong></div>
+                </div>
+                <div class="progreso" role="img" aria-label="${Math.round(pct)}% pagado"><span class="${barra}" style="width:${Math.max(2, Math.min(100, Math.round(pct)))}%"></span></div>
+                <div class="cobro-meta"><span>Pagado ${window.COP.format(pagado)} de ${window.COP.format(parseFloat(d.total) || 0)}</span>${meta}${badgeAdelanto}</div>
+                <div class="cobro-acc">
+                    <button class="btn btn-sm btn-success fw-bold" onclick="window.abrirAbonoRapido('${jsq(d.idVenta)}')" title="Registrar un pago de esta deuda"><i class="fas fa-money-bill-wave me-1"></i>Abono</button>
+                    <button class="btn btn-sm btn-outline-success" onclick="window.notificarCobroWA('${jsq(d.idVenta)}')" title="Recordar cobro por WhatsApp"><i class="fab fa-whatsapp me-1"></i>Cobrar</button>
+                    <button class="btn btn-sm btn-outline-dark fw-bold" onclick="window.abrirRadiografia('${jsq(d.idVenta)}')" title="Ver detalle completo">Detalles</button>
                     <div class="btn-group">
-                        <button class="btn btn-xs btn-outline-secondary px-2" data-bs-toggle="dropdown" aria-expanded="false" title="Más opciones">···</button>
+                        <button class="btn btn-sm btn-outline-secondary px-3" data-bs-toggle="dropdown" aria-expanded="false" title="Más opciones" aria-label="Más opciones">···</button>
                         <ul class="dropdown-menu dropdown-menu-end" style="font-size:0.85rem;">
-                            <li><a class="dropdown-item" href="#" onclick="window.solicitarAbonoWA('${d.idVenta}'); return false;"><i class="fab fa-whatsapp text-success"></i> Solicitar Abono</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="window.compartirBalanceWA('${d.idVenta}'); return false;"><i class="fas fa-file-invoice-dollar text-info"></i> Enviar Balance</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="window.abrirModalRefinanciar('${d.idVenta}', '${d.cliente.replace(/'/g, "\\'")}', ${d.saldo}, ${parseInt(d.cuotas)||1}, ${parseFloat(d.valCuota)||0}, ${parseFloat(d.total)||0}, '${d.frecuencia || "Mensual"}'); return false;"><i class="fas fa-sync-alt text-primary"></i> Refinanciar</a></li>
+                            <li><a class="dropdown-item" href="#" onclick="window.solicitarAbonoWA('${jsq(d.idVenta)}'); return false;"><i class="fab fa-whatsapp text-success"></i> Solicitar Abono</a></li>
+                            <li><a class="dropdown-item" href="#" onclick="window.compartirBalanceWA('${jsq(d.idVenta)}'); return false;"><i class="fas fa-file-invoice-dollar text-info"></i> Enviar Balance</a></li>
+                            <li><a class="dropdown-item" href="#" onclick="window.abrirModalRefinanciar('${jsq(d.idVenta)}', '${jsq(d.cliente)}', ${d.saldo}, ${parseInt(d.cuotas)||1}, ${parseFloat(d.valCuota)||0}, ${parseFloat(d.total)||0}, '${jsq(d.frecuencia || "Mensual")}'); return false;"><i class="fas fa-sync-alt text-primary"></i> Refinanciar</a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item text-danger" href="#" onclick="window.castigarDeuda('${d.idVenta}', '${d.cliente.replace(/'/g, "\\'")}'); return false;"><i class="fas fa-skull-crossbones"></i> Castigar Cartera</a></li>
+                            <li><a class="dropdown-item text-danger" href="#" onclick="window.castigarDeuda('${jsq(d.idVenta)}', '${jsq(d.cliente)}'); return false;"><i class="fas fa-skull-crossbones"></i> Castigar Cartera</a></li>
                         </ul>
                     </div>
                 </div>
-                ${planDetalle}
-            </div>`;
+            </article>`;
         });
+        c.innerHTML = html + '</div>';
     }
 
     if (castigados.length > 0) {
@@ -482,7 +491,7 @@ function renderCartera() {
             c.innerHTML += `
             <div class="card-k bg-light opacity-75">
                 <div class="d-flex justify-content-between">
-                    <div><strong>${d.cliente}</strong><br><small>${d.producto}</small></div>
+                    <div><strong>${esc(d.cliente)}</strong><br><small>${esc(d.producto)}</small></div>
                     <div class="text-end text-muted fw-bold">${window.COP.format(d.saldo)}<br>
                         <small class="badge bg-secondary">Castigado</small>
                     </div>
@@ -498,6 +507,7 @@ function renderCartera() {
     // sobre las tarjetas recién creadas).
     if (window.filtrarCobranza) window.filtrarCobranza();
 }
+window.setCobranzaTab = function (t) { window.cobranzaTab = t; renderCartera(); };
 function notificarCobroWA(idVenta) {
     var d = window.D.deudores.find(x => x.idVenta === idVenta);
     if (!d) return alert("Error: Deuda no encontrada en memoria.");

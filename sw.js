@@ -55,7 +55,7 @@
  * arreglo recién publicado. Recordar subir este número cada vez que se
  * publique un cambio, para que el propio Service Worker se reinstale.
  */
-const CACHE_NAME = 'kingshop-v109-cache';
+const CACHE_NAME = 'kingshop-v110-cache';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -66,6 +66,8 @@ const ASSETS_TO_CACHE = [
   './js/ui/pos.js',
   './js/ui/finance.js',
   './js/ui/inventory.js',
+  './js/ui/inicio.js',
+  './css/nuevo.css',
   './icon-192.png',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',

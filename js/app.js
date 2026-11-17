@@ -9,6 +9,7 @@ import './utils.js';
 import './ui/inventory.js';
 import './ui/pos.js';
 import './ui/finance.js';
+import './ui/inicio.js';
 
 window.verificarIdentidad = function() {
     var alias = localStorage.getItem('kingshop_alias');
@@ -157,13 +158,31 @@ window.showToast = function(msg, type = 'success') {
 
 // RESTAURACIÓN DE FUNCIONES VITALES BORRADAS
 
+window.toggleMasMenu = function() {
+    var m = document.getElementById('mas-menu');
+    if (m) m.classList.toggle('visible');
+};
+window.cerrarMasMenu = function() {
+    var m = document.getElementById('mas-menu');
+    if (m) m.classList.remove('visible');
+};
+document.addEventListener('click', function(ev) {
+    // el menú "Más" se cierra al tocar fuera de él
+    var m = document.getElementById('mas-menu');
+    if (m && m.classList.contains('visible') && !ev.target.closest('#mas-menu') && !ev.target.closest('.nav-mas')) m.classList.remove('visible');
+});
+
 window.nav = function(view, btn) {
     document.querySelectorAll('.view-sec').forEach(e => e.style.display = 'none');
     document.getElementById('view-' + view).style.display = 'block';
     document.querySelectorAll('.nav-btn').forEach(e => e.classList.remove('active'));
     if(btn) btn.classList.add('active');
+    // en celular, Compras / Finanzas / Tienda web viven dentro de "Más": se resalta ese acceso
+    var masBtn = document.querySelector('.nav-mas');
+    if (masBtn && ['ped', 'fin', 'web'].indexOf(view) >= 0) masBtn.classList.add('active');
     localStorage.setItem('lastView', view);
-    
+
+    if(view === 'inicio' && window.renderInicio) window.renderInicio();
     if(view === 'pos' && window.renderPos) window.renderPos();
     if(view === 'inv' && window.renderInv) window.renderInv();
     if(view === 'web' && window.renderWeb) window.renderWeb();
@@ -241,6 +260,7 @@ window.loadData = function(silent = false) {
 }
 
 window.renderData = function() {
+    if(window.renderInicio) window.renderInicio();
     if(window.renderInv) window.renderInv();
     if(window.renderWeb) window.renderWeb();
     if(window.renderCartera) window.renderCartera();
@@ -449,10 +469,10 @@ window.onload = function() {
                     return;
                 }
 
-                var vistaActual = localStorage.getItem('lastView') || 'pos';
-                if (vistaActual !== 'pos') {
-                    var btnPos = document.querySelector(".nav-btn[onclick*=\"'pos'\"]");
-                    if (btnPos && window.nav) { window.nav('pos', btnPos); return; }
+                var vistaActual = localStorage.getItem('lastView') || 'inicio';
+                if (vistaActual !== 'inicio') {
+                    var btnInicio = document.querySelector(".nav-btm .nav-btn[onclick*=\"'inicio'\"]");
+                    if (btnInicio && window.nav) { window.nav('inicio', btnInicio); return; }
                 }
 
                 AppPlugin.minimizeApp();
@@ -460,10 +480,10 @@ window.onload = function() {
         }
     }
 
-    var lastView = localStorage.getItem('lastView') || 'pos';
-    var btn = document.querySelector(`.nav-btn[onclick*="'${lastView}'"]`);
+    var lastView = localStorage.getItem('lastView') || 'inicio';
+    var btn = document.querySelector(`.nav-btm .nav-btn[onclick*="'${lastView}'"]`);
     if(btn && window.nav) window.nav(lastView, btn);
-    else if(window.nav && document.querySelector('.nav-btn')) window.nav('pos', document.querySelector('.nav-btn'));
+    else if(window.nav && document.querySelector('.nav-btm .nav-btn')) window.nav('inicio', document.querySelector('.nav-btm .nav-btn'));
 
     window.verificarIdentidad();
     window.updateOnlineStatus();
