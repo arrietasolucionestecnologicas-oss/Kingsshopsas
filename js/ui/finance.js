@@ -569,84 +569,73 @@ function solicitarAbonoWA(idVenta) {
     window.open(url, '_blank');
 }
 
+// Balance para el cliente (WhatsApp). Rediseño 2026-12: simple y sin jerga.
+// Muestra solo lo que el cliente necesita: valor total, lo pagado, el saldo, la cuota
+// y el próximo pago, más la lista de pagos. Nada de "cuotas aprox. cubiertas".
+function armarBalanceTexto(d, historial) {
+    var COP = window.COP;
+    var msg = `👑 *KING'S SHOP* 👑\n\nHola 👋 Te compartimos el estado de tu crédito por el *${d.producto}* 📦\n\n`;
+
+    // Falta cuota inicial: aún no hay plan de cuotas que mostrar.
+    if ((d.deudaInicial || 0) > 0) {
+        msg += `⚠️ Aún falta la *cuota inicial*: ${COP.format(d.deudaInicial)}\n`;
+        msg += `⏳ *Saldo total pendiente:* ${COP.format(d.saldo)}\n\n`;
+        msg += `Cuando se complete la inicial te enviamos el plan de cuotas. 🤝`;
+        return msg;
+    }
+
+    var total     = parseFloat(d.total)   || 0;
+    var inicial   = parseFloat(d.inicial) || 0;
+    var saldo     = Math.max(0, parseFloat(d.saldo) || 0);
+    var valCuota  = parseFloat(d.valCuota) || 0;
+    var numCuotas = parseInt(d.cuotas) || 1;
+    var pagado    = Math.max(0, total - saldo);
+
+    msg += `💰 *Valor total:* ${COP.format(total)}\n`;
+    msg += `✅ *Pagado:* ${COP.format(pagado)}\n`;
+    msg += `⏳ *Saldo pendiente:* ${COP.format(saldo)}\n`;
+
+    if (saldo <= 0) {
+        msg += `\n🎉 ¡Tu crédito está *pagado por completo*! Gracias por tu confianza. 🤝`;
+        return msg;
+    }
+
+    // Cuota y próximo pago (solo si el plan tiene cuotas).
+    if (valCuota > 0 && numCuotas > 1) {
+        var restantes = Math.max(1, Math.ceil((saldo / valCuota) - 0.05));
+        var unidad = (d.frecuencia === 'Quincenal') ? 'quincena' : 'mes';
+        msg += `\n💳 *Cuota:* ${COP.format(valCuota)} cada ${unidad}\n`;
+        msg += `📌 *Cuotas por pagar:* ${restantes}\n`;
+    }
+    if (d.fechaLimite && d.fechaLimite !== 'Pago Inmediato') {
+        var proxima = (valCuota > 0 && numCuotas > 1) ? Math.min(valCuota, saldo) : saldo;
+        msg += `${(valCuota > 0 && numCuotas > 1) ? '' : '\n'}📅 *Próximo pago:* ${COP.format(proxima)} el ${d.fechaLimite}\n`;
+    }
+
+    // Pagos registrados: solo los de ESTA venta (por ID exacto).
+    var abonos = (historial || []).filter(function (h) {
+        return h.idTransaccion === d.idVenta || h.idVenta === d.idVenta || h.ID_Venta === d.idVenta;
+    });
+    var lineas = [];
+    if (inicial > 0) {
+        var yaEsta = abonos.some(function (ab) {
+            return parseFloat(ab.monto) === inicial && ab.desc && ab.desc.toLowerCase().includes('inicial');
+        });
+        if (!yaEsta) lineas.push(`• Cuota inicial: ${COP.format(inicial)}`);
+    }
+    abonos.slice().reverse().forEach(function (ab) {
+        lineas.push(`• ${ab.fecha}: ${COP.format(ab.monto)}`);
+    });
+    if (lineas.length) msg += `\n📝 *Pagos registrados:*\n` + lineas.join('\n') + `\n`;
+
+    msg += `\nCualquier duda estamos a tu disposición. 🤝`;
+    return msg;
+}
+
 function compartirBalanceWA(idVenta) {
     var d = window.D.deudores.find(x => x.idVenta === idVenta);
     if (!d) return alert("Error: Deuda no encontrada en memoria.");
-    
-    var msg = `👑 *KING'S SHOP* 👑\n\n`;
-    msg += `Hola 👋.\n\n`;
-    msg += `Te compartimos el estado de tu crédito por el *${d.producto}* 📦:\n\n`;
-    
-    if ((d.deudaInicial || 0) > 0) {
-        msg += `⚠️ *Aviso:* Aún tienes un saldo pendiente de ${window.COP.format(d.deudaInicial)} correspondiente a la Cuota Inicial.\n\n`;
-        msg += `⏳ *Saldo Total Pendiente:* ${window.COP.format(d.saldo)}\n\n`;
-        msg += `Una vez cubiertas las iniciales, te enviaremos el extracto de tus cuotas. 🤝`;
-    } else {
-        var valCuotaReal = parseFloat(d.valCuota) || 0;
-        var numCuotas = parseInt(d.cuotas) || 1;
-        var totalVenta = parseFloat(d.total) || 0;
-        var inicialVenta = parseFloat(d.inicial) || 0;
-        var saldoOriginal = totalVenta - inicialVenta;
-        var ultimaCuotaReal = window.calcUltimaCuota(totalVenta, inicialVenta, valCuotaReal, numCuotas);
-        
-        // FIX 2026-09-25: el filtro anterior también aceptaba cualquier
-        // movimiento cuya descripción SOLO contuviera el nombre del cliente
-        // como texto (matchDesc) — si otro cliente con nombre parecido (ej.
-        // "Elieth Cervantes" en una venta distinta a la de "Elieth") tenía
-        // abonos, esos entraban por error a este balance, inflando la lista
-        // de pagos sin que coincidiera con el saldo real (que sí se calcula
-        // bien en el servidor, aparte de este filtro). Ahora solo se
-        // aceptan movimientos con el ID exacto de ESTA venta — el mismo
-        // criterio, ya probado, que usa obtenerAbonosVenta() en el backend.
-        var abonosCliente = (window.D.historial || []).filter(h => {
-            return h.idTransaccion === idVenta || h.idVenta === idVenta || h.ID_Venta === idVenta;
-        });
-
-        var historialTxt = "";
-        
-        if (inicialVenta > 0 || abonosCliente.length > 0) {
-            historialTxt += `\n📝 *Últimos Pagos Registrados:*\n`;
-            if (inicialVenta > 0) {
-                var inicialEnHistorial = abonosCliente.some(ab => parseFloat(ab.monto) === inicialVenta && ab.desc && ab.desc.toLowerCase().includes('inicial'));
-                if (!inicialEnHistorial) {
-                    historialTxt += `🔸 Cuota Inicial: ${window.COP.format(inicialVenta)}\n`;
-                }
-            }
-            if (abonosCliente.length > 0) {
-                var abonosCopia = [...abonosCliente].reverse();
-                abonosCopia.forEach(ab => {
-                    historialTxt += `🔸 ${ab.fecha}: ${window.COP.format(ab.monto)}\n`;
-                });
-            }
-            historialTxt += `\n`;
-        }
-
-        if (valCuotaReal > 0 && numCuotas > 1) {
-            var totalAbonado = totalVenta - d.saldo;
-            if (totalAbonado < 0) totalAbonado = 0;
-            
-            var abonadoACuotas = saldoOriginal - d.saldo;
-            if (abonadoACuotas < 0) abonadoACuotas = 0;
-            var cuotasCubiertas = (abonadoACuotas / valCuotaReal).toFixed(1);
-            if (cuotasCubiertas.endsWith('.0')) cuotasCubiertas = parseInt(cuotasCubiertas);
-
-            msg += `💰 *Valor Total:* ${window.COP.format(totalVenta)}\n`;
-            msg += `💳 *Financiado:* ${window.COP.format(saldoOriginal)} (${numCuotas} Cuotas)\n`;
-            
-            if (Math.abs(ultimaCuotaReal - valCuotaReal) >= 1 && ultimaCuotaReal > 0) {
-                 msg += `📌 *Plan Original:* ${numCuotas - 1} cuotas de ${window.COP.format(valCuotaReal)} y 1 de ${window.COP.format(ultimaCuotaReal)}\n`;
-            }
-            
-            msg += `✅ *Total Abonado:* ${window.COP.format(totalAbonado)} (Aprox. ${cuotasCubiertas} cuotas cubiertas)\n`;
-            msg += historialTxt;
-            msg += `⏳ *Saldo Pendiente:* ${window.COP.format(d.saldo)}\n\n`;
-        } else {
-            msg += historialTxt;
-            msg += `⏳ *Saldo Pendiente:* ${window.COP.format(d.saldo)}\n\n`;
-        }
-        msg += `Cualquier duda estamos a tu disposición. 🤝`;
-    }
-    
+    var msg = armarBalanceTexto(d, window.D.historial);
     var url = "https://wa.me/?text=" + encodeURIComponent(msg);
     window.open(url, '_blank');
 }
