@@ -571,19 +571,79 @@ function solicitarAbonoWA(idVenta) {
 
 // Balance para el cliente (WhatsApp). Rediseño 2026-12: simple y sin jerga.
 // Muestra solo lo que el cliente necesita: valor total, lo pagado, el saldo, la cuota
-// y el próximo pago, más la lista de pagos. Nada de "cuotas aprox. cubiertas".
-// El servidor entrega fechas como M/D/AAAA (formato de EE. UU.); al cliente se le muestran como D/M/AAAA.
+// y el próximo pago, más la lista de pagos (de la más antigua a la más reciente).
+//
+// FECHAS: el servidor entrega las fechas del historial YA como D/M/AAAA (ej. 20/12/2026,
+// 28/11/2026 — se comprobó con datos reales: ninguna trae el mes en la primera posición).
+// Por eso NO se intercambian día y mes. Las fechas ISO (de la hoja ABONOS) se pasan a
+// D/M/AAAA en hora de Colombia.
+// Devuelve [año, mes, día] o null.
+//  - "D/M/AAAA": tal cual (así lo manda el servidor en el historial).
+//  - ISO de la hoja ABONOS: los abonos se guardan a las 00:00 UTC del día elegido
+//    (ej. 2026-12-21T00:00:00.000Z), que en Colombia caería el día anterior. Si la hora es
+//    medianoche UTC o no trae hora, la fecha real es la parte del día del propio texto.
+//    Con otra hora (ej. la inicial 17:00Z = mediodía de Colombia) se convierte a hora de Colombia.
+function fechaPartes_(txt) {
+    var s = (txt instanceof Date) ? (isNaN(txt) ? "" : txt.toISOString()) : String(txt || "").trim();
+    if (!s) return null;
+    var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return [+m[3], +m[2], +m[1]];
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.0+)?Z)?$/);
+    if (m) return [+m[1], +m[2], +m[3]];
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+        var dt = new Date(s);
+        if (isNaN(dt)) return null;
+        var p = {};
+        new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" })
+            .formatToParts(dt).forEach(function (x) { p[x.type] = x.value; });
+        return [+p.year, +p.month, +p.day];
+    }
+    return null;
+}
 function fechaCO_(txt) {
-    var m = String(txt || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (!m) return String(txt || '');
-    return ('0' + m[2]).slice(-2) + '/' + ('0' + m[1]).slice(-2) + '/' + m[3];
+    var f = fechaPartes_(txt);
+    if (!f) return String(txt || "");
+    return ("0" + f[2]).slice(-2) + "/" + ("0" + f[1]).slice(-2) + "/" + f[0];
 }
 function fechaOrden_(txt) {
-    var m = String(txt || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    return m ? new Date(+m[3], +m[1] - 1, +m[2]).getTime() : 0;
+    var f = fechaPartes_(txt);
+    return f ? Date.UTC(f[0], f[1] - 1, f[2]) : 0;
 }
 
-function armarBalanceTexto(d, historial) {
+// Pagos registrados de UNA venta, completos y en orden cronológico.
+//  - servidor: lista de la hoja ABONOS (obtenerAbonosVenta); incluye la inicial.
+//  - cola: abonos guardados en el celular que aún no subieron (aparecen igual,
+//    porque el saldo que se muestra ya los descuenta).
+function pagosParaBalance_(d, historial, servidor) {
+    var lista = [];
+    if (Array.isArray(servidor)) {
+        servidor.forEach(function (p) {
+            lista.push({ fecha: p.fecha || p.fechaStr, monto: parseFloat(p.monto) || 0, inicial: !!p.esInicial });
+        });
+    } else {
+        // Respaldo (sin conexión): últimos movimientos que ya trae la app, solo de ESTA venta.
+        (historial || []).forEach(function (h) {
+            if (h.idTransaccion === d.idVenta || h.idVenta === d.idVenta || h.ID_Venta === d.idVenta) {
+                if (String(h.desc || '').indexOf('[ANULADO]') === 0) return;
+                lista.push({ fecha: h.fecha, monto: parseFloat(h.monto) || 0,
+                             inicial: !!(h.desc && String(h.desc).toLowerCase().indexOf('inicial') > -1) });
+            }
+        });
+    }
+    try {
+        var cola = JSON.parse(localStorage.getItem('kingshop_queue') || '[]');
+        cola.forEach(function (it) {
+            if (!it || it.action !== 'registrarAbono' || !it.data || String(it.data.idVenta).trim() !== String(d.idVenta).trim()) return;
+            var f = it.data.fecha || new Date(it.timestamp || Date.now()).toISOString();
+            var monto = parseFloat(it.data.monto) || 0;
+            var ya = lista.some(function (p) { return p.monto === monto && fechaCO_(p.fecha) === fechaCO_(f); });
+            if (!ya && monto > 0) lista.push({ fecha: f, monto: monto, inicial: false, pendiente: true });
+        });
+    } catch (e) { /* cola ilegible: se ignora */ }
+    return lista.sort(function (a, b) { return fechaOrden_(a.fecha) - fechaOrden_(b.fecha); });
+}
+
+function armarBalanceTexto(d, historial, pagosServidor) {
     var COP = window.COP;
     var msg = `👑 *KING'S SHOP* 👑\n\nHola 👋 Te compartimos el estado de tu crédito por el *${d.producto}* 📦\n\n`;
 
@@ -628,19 +688,14 @@ function armarBalanceTexto(d, historial) {
         msg += `${(valCuota > 0 && numCuotas > 1) ? '' : '\n'}📅 *${vencida ? 'Pago pendiente desde el' : 'Próximo pago el'}* ${fechaTxt}: ${COP.format(proxima)}\n`;
     }
 
-    // Pagos registrados: solo los de ESTA venta (por ID exacto).
-    var abonos = (historial || []).filter(function (h) {
-        return h.idTransaccion === d.idVenta || h.idVenta === d.idVenta || h.ID_Venta === d.idVenta;
-    });
+    // Pagos registrados: de ESTA venta, de la más antigua a la más reciente.
+    var pagos = pagosParaBalance_(d, historial, pagosServidor);
     var lineas = [];
-    if (inicial > 0) {
-        var yaEsta = abonos.some(function (ab) {
-            return parseFloat(ab.monto) === inicial && ab.desc && ab.desc.toLowerCase().includes('inicial');
-        });
-        if (!yaEsta) lineas.push(`• Cuota inicial: ${COP.format(inicial)}`);
+    if (inicial > 0 && !pagos.some(function (p) { return p.inicial; })) {
+        lineas.push(`• Cuota inicial: ${COP.format(inicial)}`);
     }
-    abonos.slice().sort(function (a, b) { return fechaOrden_(a.fecha) - fechaOrden_(b.fecha); }).forEach(function (ab) {
-        lineas.push(`• ${fechaCO_(ab.fecha)}: ${COP.format(ab.monto)}`);
+    pagos.forEach(function (p) {
+        lineas.push(`• ${p.inicial ? 'Cuota inicial ' : ''}${fechaCO_(p.fecha)}: ${COP.format(p.monto)}`);
     });
     if (lineas.length) msg += `\n📝 *Pagos registrados:*\n` + lineas.join('\n') + `\n`;
 
@@ -648,12 +703,28 @@ function armarBalanceTexto(d, historial) {
     return msg;
 }
 
+function abrirWhatsApp_(msg) {
+    var url = "https://wa.me/?text=" + encodeURIComponent(msg);
+    var w = window.open(url, '_blank');
+    if (!w) window.location.href = url; // el navegador bloqueó la ventana nueva
+}
+
 function compartirBalanceWA(idVenta) {
     var d = window.D.deudores.find(x => x.idVenta === idVenta);
     if (!d) return alert("Error: Deuda no encontrada en memoria.");
-    var msg = armarBalanceTexto(d, window.D.historial);
-    var url = "https://wa.me/?text=" + encodeURIComponent(msg);
-    window.open(url, '_blank');
+    // Los pagos se piden a la hoja ABONOS (completos y sin el tope de 300 movimientos del
+    // historial general). Si no hay conexión, se arma con lo que ya está en el celular.
+    if (window.showToast) window.showToast("Preparando balance...", "info");
+    var terminado = false;
+    function listo(pagos) {
+        if (terminado) return; terminado = true;
+        abrirWhatsApp_(armarBalanceTexto(d, window.D.historial, pagos));
+    }
+    var espera = setTimeout(function () { listo(null); }, 9000);
+    window.callAPI('obtenerAbonosVenta', { idVenta: idVenta }).then(function (r) {
+        clearTimeout(espera);
+        listo(r && r.exito && Array.isArray(r.pagos) ? r.pagos : null);
+    }).catch(function () { clearTimeout(espera); listo(null); });
 }
 
 function abrirModalRefinanciar(id, cliente, saldo, cuotasOriginales, valCuota, totalOriginal, frecuenciaActual) {
