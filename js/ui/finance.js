@@ -572,6 +572,17 @@ function solicitarAbonoWA(idVenta) {
 // Balance para el cliente (WhatsApp). Rediseño 2026-12: simple y sin jerga.
 // Muestra solo lo que el cliente necesita: valor total, lo pagado, el saldo, la cuota
 // y el próximo pago, más la lista de pagos. Nada de "cuotas aprox. cubiertas".
+// El servidor entrega fechas como M/D/AAAA (formato de EE. UU.); al cliente se le muestran como D/M/AAAA.
+function fechaCO_(txt) {
+    var m = String(txt || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return String(txt || '');
+    return ('0' + m[2]).slice(-2) + '/' + ('0' + m[1]).slice(-2) + '/' + m[3];
+}
+function fechaOrden_(txt) {
+    var m = String(txt || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return m ? new Date(+m[3], +m[1] - 1, +m[2]).getTime() : 0;
+}
+
 function armarBalanceTexto(d, historial) {
     var COP = window.COP;
     var msg = `👑 *KING'S SHOP* 👑\n\nHola 👋 Te compartimos el estado de tu crédito por el *${d.producto}* 📦\n\n`;
@@ -609,7 +620,12 @@ function armarBalanceTexto(d, historial) {
     }
     if (d.fechaLimite && d.fechaLimite !== 'Pago Inmediato') {
         var proxima = (valCuota > 0 && numCuotas > 1) ? Math.min(valCuota, saldo) : saldo;
-        msg += `${(valCuota > 0 && numCuotas > 1) ? '' : '\n'}📅 *Próximo pago:* ${COP.format(proxima)} el ${d.fechaLimite}\n`;
+        var limite = d.fechaLimiteRaw ? new Date(d.fechaLimiteRaw) : null;
+        var fechaTxt = limite && !isNaN(limite)
+            ? limite.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' })
+            : fechaCO_(d.fechaLimite);
+        var vencida = limite && !isNaN(limite) && limite.getTime() < Date.now() - 24 * 3600 * 1000;
+        msg += `${(valCuota > 0 && numCuotas > 1) ? '' : '\n'}📅 *${vencida ? 'Pago pendiente desde el' : 'Próximo pago el'}* ${fechaTxt}: ${COP.format(proxima)}\n`;
     }
 
     // Pagos registrados: solo los de ESTA venta (por ID exacto).
@@ -623,8 +639,8 @@ function armarBalanceTexto(d, historial) {
         });
         if (!yaEsta) lineas.push(`• Cuota inicial: ${COP.format(inicial)}`);
     }
-    abonos.slice().reverse().forEach(function (ab) {
-        lineas.push(`• ${ab.fecha}: ${COP.format(ab.monto)}`);
+    abonos.slice().sort(function (a, b) { return fechaOrden_(a.fecha) - fechaOrden_(b.fecha); }).forEach(function (ab) {
+        lineas.push(`• ${fechaCO_(ab.fecha)}: ${COP.format(ab.monto)}`);
     });
     if (lineas.length) msg += `\n📝 *Pagos registrados:*\n` + lineas.join('\n') + `\n`;
 
