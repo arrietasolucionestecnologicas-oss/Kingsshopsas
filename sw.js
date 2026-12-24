@@ -55,7 +55,7 @@
  * arreglo recién publicado. Recordar subir este número cada vez que se
  * publique un cambio, para que el propio Service Worker se reinstale.
  */
-const CACHE_NAME = 'kingshop-v113-cache';
+const CACHE_NAME = 'kingshop-v114-cache';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

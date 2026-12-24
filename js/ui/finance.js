@@ -573,12 +573,11 @@ function solicitarAbonoWA(idVenta) {
 // Muestra solo lo que el cliente necesita: valor total, lo pagado, el saldo, la cuota
 // y el próximo pago, más la lista de pagos (de la más antigua a la más reciente).
 //
-// FECHAS: el servidor entrega las fechas del historial YA como D/M/AAAA (ej. 20/12/2026,
-// 28/11/2026 — se comprobó con datos reales: ninguna trae el mes en la primera posición).
-// Por eso NO se intercambian día y mes. Las fechas ISO (de la hoja ABONOS) se pasan a
-// D/M/AAAA en hora de Colombia.
+// FECHAS: las fechas con barras que entrega el servidor (historial, fechaLimite) son M/D/AAAA;
+// aquí se convierten a D/M/AAAA para el cliente. Las ISO (hoja ABONOS) se pasan a D/M/AAAA
+// en hora de Colombia.
 // Devuelve [año, mes, día] o null.
-//  - "D/M/AAAA": tal cual (así lo manda el servidor en el historial).
+//  - "M/D/AAAA": como lo manda el servidor en el historial (se comprobó con datos reales el 24/12/2026).
 //  - ISO de la hoja ABONOS: los abonos se guardan a las 00:00 UTC del día elegido
 //    (ej. 2026-12-21T00:00:00.000Z), que en Colombia caería el día anterior. Si la hora es
 //    medianoche UTC o no trae hora, la fecha real es la parte del día del propio texto.
@@ -587,7 +586,9 @@ function fechaPartes_(txt) {
     var s = (txt instanceof Date) ? (isNaN(txt) ? "" : txt.toISOString()) : String(txt || "").trim();
     if (!s) return null;
     var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (m) return [+m[3], +m[2], +m[1]];
+    // OJO: las fechas con barras del servidor (historial, fechaLimite) vienen como M/D/AAAA
+    // (toLocaleDateString en inglés de EE. UU.): 12/20/2026, 11/24/2026, 7/29/2026.
+    if (m) return [+m[3], +m[1], +m[2]];
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.0+)?Z)?$/);
     if (m) return [+m[1], +m[2], +m[3]];
     if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
@@ -644,8 +645,9 @@ function pagosParaBalance_(d, historial, servidor) {
 }
 
 function armarBalanceTexto(d, historial, pagosServidor) {
-    var COP = window.COP;
-    var msg = `👑 *KING'S SHOP* 👑\n\nHola 👋 Te compartimos el estado de tu crédito por el *${d.producto}* 📦\n\n`;
+    // Montos pegados al signo ($1.025.300): window.COP.format deja un espacio que en WhatsApp se ve suelto.
+    var COP = { format: function (n) { return window.COP.format(n).replace(/\$\s+/, '$'); } };
+    var msg = `👑 *KING'S SHOP* 👑\n\nHola 👋\nEstado de tu crédito:\n📦 *${String(d.producto).trim()}*\n\n`;
 
     // Falta cuota inicial: aún no hay plan de cuotas que mostrar.
     if ((d.deudaInicial || 0) > 0) {
@@ -685,7 +687,8 @@ function armarBalanceTexto(d, historial, pagosServidor) {
             ? limite.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' })
             : fechaCO_(d.fechaLimite);
         var vencida = limite && !isNaN(limite) && limite.getTime() < Date.now() - 24 * 3600 * 1000;
-        msg += `${(valCuota > 0 && numCuotas > 1) ? '' : '\n'}📅 *${vencida ? 'Pago pendiente desde el' : 'Próximo pago el'}* ${fechaTxt}: ${COP.format(proxima)}\n`;
+        msg += `${(valCuota > 0 && numCuotas > 1) ? '' : '\n'}📅 *${vencida ? 'Pago pendiente desde' : 'Próximo pago'}:* ${fechaTxt}\n`;
+        msg += `💵 *Valor:* ${COP.format(proxima)}\n`;
     }
 
     // Pagos registrados: de ESTA venta, de la más antigua a la más reciente.
